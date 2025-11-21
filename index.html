@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blog Image Generator</title>
+    
+    <!-- Tailwind CSS (via CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM (via CDN) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel (to compile JSX in the browser) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://rsms.me/">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+
+    <style>
+        /* Custom scrollbar for the theme selector */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+        
+        /* Font Settings */
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Enables 'Display' variant for large text automatically */
+            font-feature-settings: 'liga' 1, 'calt' 1;
+            font-optical-sizing: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-slate-800">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+
+        // --- Icons (Inline SVGs to avoid dependencies) ---
+        const Download = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>;
+        const RefreshCcw = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>;
+        const Layout = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="3" x2="21" y1="9" y2="9"/><line x1="9" x2="9" y1="21" y2="9"/></svg>;
+        const Type = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>;
+        const Calendar = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>;
+        const AlignLeft = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="21" x2="3" y1="6" y2="6"/><line x1="15" x2="3" y1="12" y2="12"/><line x1="17" x2="3" y1="18" y2="18"/></svg>;
+        const AlignCenter = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="21" x2="3" y1="6" y2="6"/><line x1="17" x2="7" y1="12" y2="12"/><line x1="19" x2="5" y1="18" y2="18"/></svg>;
+        const Palette = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>;
+        const Droplets = ({className}) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.8-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.35"/></svg>;
+
+        // --- Component: ModernColorInput ---
+        const ModernColorInput = ({ label, color, opacity, onColorChange, onOpacityChange, onReset, placeholderColor }) => {
+          return (
+            <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-3">
+              <div className="flex justify-between items-center">
+                <label className="text-xs font-bold text-slate-700 flex items-center gap-1">
+                  {label}
+                </label>
+                {onReset && <button onClick={onReset} className="text-[10px] font-medium text-indigo-600 hover:text-indigo-800 hover:underline">Reset to Theme</button>}
+              </div>
+              
+              <div className="flex gap-2">
+                {/* Color Swatch */}
+                <div className="relative w-10 h-10 rounded-lg border border-gray-300 shadow-sm overflow-hidden flex-shrink-0 group bg-white">
+                   <div className="absolute inset-0 opacity-20" style={{
+                     backgroundImage: `repeating-linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc), repeating-linear-gradient(45deg, #ccc 25%, #f0f0f0 25%, #f0f0f0 75%, #ccc 75%, #ccc)`,
+                     backgroundPosition: '0 0, 10px 10px',
+                     backgroundSize: '20px 20px'
+                   }}></div>
+                   <div className="absolute inset-0" style={{ backgroundColor: color || placeholderColor, opacity: opacity }}></div>
+                   <input 
+                     type="color" 
+                     value={/^#[0-9A-F]{6}$/i.test(color) ? color : '#000000'}
+                     onChange={(e) => onColorChange(e.target.value)}
+                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                   />
+                </div>
+                
+                {/* Text Input */}
+                <input 
+                  type="text" 
+                  value={color || ''}
+                  onChange={(e) => onColorChange(e.target.value)}
+                  placeholder={placeholderColor}
+                  className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 text-sm font-mono text-slate-600 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white"
+                />
+              </div>
+
+              {/* Opacity Slider */}
+              <div className="flex items-center gap-3">
+                <Droplets className="w-3.5 h-3.5 text-slate-400" />
+                <input 
+                  type="range" 
+                  min="0" 
+                  max="1" 
+                  step="0.01" 
+                  value={opacity}
+                  onChange={(e) => onOpacityChange(parseFloat(e.target.value))}
+                  className="flex-1 h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 hover:accent-indigo-700"
+                />
+                <span className="text-xs text-slate-500 font-mono w-9 text-right">
+                  {Math.round(opacity * 100)}%
+                </span>
+              </div>
+            </div>
+          );
+        };
+
+        // --- Main Component ---
+        const BlogImageGenerator = () => {
+          const [title, setTitle] = useState("My First Blog");
+          const [selectedTheme, setSelectedTheme] = useState(2);
+          const [alignment, setAlignment] = useState('left');
+          const [lines, setLines] = useState([]);
+          
+          // Custom Color State
+          const [customBgColor, setCustomBgColor] = useState(null);
+          const [customBgOpacity, setCustomBgOpacity] = useState(1);
+          const [customTextColor, setCustomTextColor] = useState(null);
+          const [customTextOpacity, setCustomTextOpacity] = useState(1);
+          
+          const [dateInput, setDateInput] = useState(new Date().toISOString().split('T')[0]);
+          const canvasRef = useRef(null);
+          const svgRef = useRef(null);
+
+          // Enhanced Word Wrapping using Canvas
+          useEffect(() => {
+            const calculateWrapping = () => {
+                const text = title;
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Important: Match the SVG font properties exactly (Inter Display)
+                ctx.font = "800 120px 'Inter', sans-serif";
+                
+                // Calculate safe width: 1920 - 384 (Left+Right Margin)
+                const maxWidth = 1536; 
+                
+                const words = text.split(' ');
+                const linesArr = [];
+                let currentLine = words[0];
+
+                for (let i = 1; i < words.length; i++) {
+                    const word = words[i];
+                    const testLine = currentLine + " " + word;
+                    const metrics = ctx.measureText(testLine);
+                    
+                    if (metrics.width < maxWidth) {
+                        currentLine = testLine;
+                    } else {
+                        linesArr.push(currentLine);
+                        currentLine = word;
+                    }
+                }
+                linesArr.push(currentLine);
+                setLines(linesArr);
+            };
+
+            if (document.fonts) {
+                document.fonts.ready.then(calculateWrapping);
+            } else {
+                setTimeout(calculateWrapping, 500);
+            }
+          }, [title]);
+
+          const formattedDate = (() => {
+            if (!dateInput) return '';
+            const date = new Date(dateInput);
+            return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+          })();
+
+          const themes = [
+            { id: 2, name: 'Clean Paper', bg: '#ffffff', text: '#1e293b', accent: '#0f172a', logoBg: '#000000', logoText: '#ffffff', secondaryText: '#64748b' },
+            { id: 8, name: 'Classic Mono', bg: '#f3f4f6', text: '#111827', accent: '#374151', logoBg: '#000000', logoText: '#ffffff', secondaryText: '#4b5563' },
+            { id: 9, name: 'Warm Latte', bg: '#fffbeb', text: '#78350f', accent: '#d97706', logoBg: '#78350f', logoText: '#fffbeb', secondaryText: '#92400e' },
+            { id: 10, name: 'Mint Fresh', bg: '#f0fdf4', text: '#14532d', accent: '#16a34a', logoBg: '#14532d', logoText: '#f0fdf4', secondaryText: '#15803d' },
+            { id: 11, name: 'Rose Petal', bg: '#fff1f2', text: '#881337', accent: '#e11d48', logoBg: '#881337', logoText: '#fff1f2', secondaryText: '#9f1239' },
+            { id: 12, name: 'Arctic Air', bg: '#f0f9ff', text: '#0c4a6e', accent: '#0284c7', logoBg: '#0c4a6e', logoText: '#f0f9ff', secondaryText: '#0369a1' },
+            { id: 13, name: 'Soft Cream', bg: '#fffdd0', text: '#4a4a4a', accent: '#d4af37', logoBg: '#4a4a4a', logoText: '#fffdd0', secondaryText: '#7a7a7a' },
+            { id: 14, name: 'Pale Lavender', bg: '#f3e5f5', text: '#4a148c', accent: '#ab47bc', logoBg: '#4a148c', logoText: '#f3e5f5', secondaryText: '#7b1fa2' },
+            { id: 0, name: 'Midnight Modern', bg: '#0f172a', text: '#f8fafc', accent: '#38bdf8', logoBg: '#ffffff', logoText: '#000000', secondaryText: '#94a3b8' },
+            { id: 1, name: 'Indigo Impact', bg: '#4338ca', text: '#ffffff', accent: '#818cf8', logoBg: '#ffffff', logoText: '#4338ca', secondaryText: '#c7d2fe' },
+            { id: 3, name: 'Emerald Forest', bg: '#064e3b', text: '#ecfdf5', accent: '#34d399', logoBg: '#ffffff', logoText: '#064e3b', secondaryText: '#6ee7b7' },
+            { id: 4, name: 'Sunset Blvd', bg: '#7c2d12', text: '#fff7ed', accent: '#fb923c', logoBg: '#ffedd5', logoText: '#7c2d12', secondaryText: '#fdba74' },
+            { id: 5, name: 'Royal Amethyst', bg: '#581c87', text: '#faf5ff', accent: '#d8b4fe', logoBg: '#ffffff', logoText: '#581c87', secondaryText: '#e9d5ff' },
+            { id: 6, name: 'Cyber Slate', bg: '#18181b', text: '#e4e4e7', accent: '#22c55e', logoBg: '#22c55e', logoText: '#000000', secondaryText: '#71717a' },
+            { id: 7, name: 'Corporate Blue', bg: '#1e3a8a', text: '#ffffff', accent: '#60a5fa', logoBg: '#ffffff', logoText: '#1e3a8a', secondaryText: '#bfdbfe' }
+          ];
+
+          const currentTheme = themes.find(t => t.id === selectedTheme) || themes[0];
+          const effectiveBg = customBgColor || currentTheme.bg;
+          const effectiveBgOp = customBgColor ? customBgOpacity : 1;
+          const effectiveText = customTextColor || currentTheme.text;
+          const effectiveTextOp = customTextColor ? customTextOpacity : 1;
+          const effectiveSecondaryText = customTextColor ? customTextColor : currentTheme.secondaryText;
+          const effectiveSecondaryTextOp = customTextColor ? Math.max(0.4, customTextOpacity - 0.2) : 1;
+          const effectiveLogoBg = customTextColor ? customTextColor : currentTheme.logoBg;
+          const effectiveLogoBgOp = customTextColor ? customTextOpacity : 1;
+          const effectiveLogoText = customBgColor ? customBgColor : currentTheme.logoText;
+          const effectiveLogoTextOp = customBgColor ? customBgOpacity : 1;
+
+          const handleDownload = () => {
+            const svg = svgRef.current;
+            const canvas = canvasRef.current;
+            const ctx = canvas.getContext('2d');
+            const data = new XMLSerializer().serializeToString(svg);
+            const svgBlob = new Blob([data], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+
+            img.onload = () => {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              URL.revokeObjectURL(url);
+              try {
+                const imgURI = canvas.toDataURL('image/png');
+                const a = document.createElement('a');
+                const cleanTitle = title.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+                a.setAttribute('download', `saifiction-${cleanTitle}.png`);
+                a.setAttribute('href', imgURI);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+              } catch (e) {
+                alert("Browser security prevented automated download. Right click the image and 'Save As' instead.");
+              }
+            };
+            img.src = url;
+          };
+
+          const lineHeight = 130;
+          const totalTextHeight = lines.length * lineHeight;
+          const startY = 380 - (totalTextHeight / 2) + (lineHeight / 3);
+
+          return (
+            <div className="min-h-screen bg-gray-100 p-4 md:p-8 font-sans text-slate-800">
+              <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                {/* Left Column: Controls */}
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 h-fit">
+                  <div className="mb-6 border-b pb-4 border-gray-100">
+                    <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
+                      <Layout className="w-6 h-6 text-indigo-600" />
+                      Image Generator
+                    </h1>
+                    <p className="text-sm text-slate-500 mt-1">Create consistent blog assets</p>
+                  </div>
+
+                  <div className="space-y-6">
+                    {/* Title Input */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <label className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                          <Type className="w-4 h-4" /> Blog Title
+                        </label>
+                      </div>
+                      
+                      <textarea 
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+                        rows="3"
+                        placeholder="Enter your blog title..."
+                      />
+                      
+                      {/* Alignment Controls */}
+                      <div className="flex gap-2 mt-3">
+                        <button
+                          onClick={() => setAlignment('left')}
+                          className={`flex-1 py-2 px-3 rounded-md flex items-center justify-center gap-2 text-sm font-medium transition-all ${
+                            alignment === 'left' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm' : 'bg-gray-50 text-slate-600 border border-transparent hover:bg-gray-100'
+                          }`}
+                        >
+                          <AlignLeft className="w-4 h-4" /> Left
+                        </button>
+                        <button
+                          onClick={() => setAlignment('center')}
+                          className={`flex-1 py-2 px-3 rounded-md flex items-center justify-center gap-2 text-sm font-medium transition-all ${
+                            alignment === 'center' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-sm' : 'bg-gray-50 text-slate-600 border border-transparent hover:bg-gray-100'
+                          }`}
+                        >
+                          <AlignCenter className="w-4 h-4" /> Center
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Date Input */}
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                        <Calendar className="w-4 h-4" /> Date Imprint
+                      </label>
+                      <input 
+                        type="date"
+                        value={dateInput}
+                        onChange={(e) => setDateInput(e.target.value)}
+                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition font-mono text-sm"
+                      />
+                      <p className="text-xs text-slate-400 mt-2">
+                        Will appear as: <span className="font-medium">{formattedDate}</span>
+                      </p>
+                    </div>
+
+                    {/* Theme Selection */}
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                        <RefreshCcw className="w-4 h-4" /> Theme Style
+                      </label>
+                      <div className="grid grid-cols-2 gap-3 max-h-48 overflow-y-auto pr-1 custom-scrollbar">
+                        {themes.map((theme) => (
+                          <button
+                            key={theme.id}
+                            onClick={() => {
+                              setSelectedTheme(theme.id);
+                              setCustomBgColor(null); 
+                              setCustomTextColor(null);
+                              setCustomBgOpacity(1);
+                              setCustomTextOpacity(1);
+                            }}
+                            className={`flex items-center gap-2 p-2 rounded-lg border-2 transition-all text-left ${
+                              selectedTheme === theme.id && !customBgColor ? 'border-indigo-600 bg-indigo-50' : 'border-transparent hover:bg-gray-50'
+                            }`}
+                          >
+                            <div 
+                              className="w-6 h-6 rounded-full border border-gray-200 shadow-sm flex-shrink-0" 
+                              style={{ backgroundColor: theme.bg }} 
+                            />
+                            <span className={`text-sm font-medium truncate ${selectedTheme === theme.id && !customBgColor ? 'text-indigo-700' : 'text-slate-600'}`}>
+                              {theme.name}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Modern Custom Colors */}
+                    <div className="mt-2 pt-4 border-t border-gray-100">
+                      <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                        <Palette className="w-4 h-4" /> Custom Colors
+                      </h3>
+                      
+                      <div className="space-y-4">
+                        <ModernColorInput 
+                          label="Background Color"
+                          color={customBgColor}
+                          placeholderColor={currentTheme.bg}
+                          opacity={customBgOpacity}
+                          onColorChange={setCustomBgColor}
+                          onOpacityChange={setCustomBgOpacity}
+                          onReset={customBgColor ? () => { setCustomBgColor(null); setCustomBgOpacity(1); } : null}
+                        />
+                        <ModernColorInput 
+                          label="Text Color"
+                          color={customTextColor}
+                          placeholderColor={currentTheme.text}
+                          opacity={customTextOpacity}
+                          onColorChange={setCustomTextColor}
+                          onOpacityChange={setCustomTextOpacity}
+                          onReset={customTextColor ? () => { setCustomTextColor(null); setCustomTextOpacity(1); } : null}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Action Button */}
+                    <button 
+                      onClick={handleDownload}
+                      className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mt-4"
+                    >
+                      <Download className="w-5 h-5" />
+                      Download PNG (1920x1080)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column: Preview */}
+                <div className="lg:col-span-2 flex flex-col gap-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-slate-700">Live Preview</h2>
+                    <span className="text-xs font-medium px-2 py-1 bg-indigo-100 text-indigo-700 rounded">16:9 Aspect Ratio</span>
+                  </div>
+
+                  {/* The SVG Container */}
+                  <div className="w-full rounded-xl overflow-hidden shadow-2xl border border-gray-200 bg-gray-900 relative group">
+                    <div className="absolute inset-0 -z-10" style={{
+                       backgroundImage: `repeating-linear-gradient(45deg, #333 25%, transparent 25%, transparent 75%, #333 75%, #333), repeating-linear-gradient(45deg, #333 25%, #444 25%, #444 75%, #333 75%, #333)`,
+                       backgroundPosition: '0 0, 10px 10px',
+                       backgroundSize: '20px 20px',
+                       opacity: 0.2
+                     }}></div>
+
+                    <svg 
+                      ref={svgRef}
+                      width="1920"
+                      height="1080"
+                      viewBox="0 0 1920 1080" 
+                      className="w-full h-auto block"
+                      xmlns="http://www.w3.org/2000/svg"
+                    >
+                      {/* Background */}
+                      <rect width="1920" height="1080" fill={effectiveBg} fillOpacity={effectiveBgOp} />
+                      
+                      {/* Subtle Pattern */}
+                      <pattern id="dot-grid" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+                        <circle cx="2" cy="2" r="2" fill={effectiveText} fillOpacity={0.05 * effectiveTextOp} />
+                      </pattern>
+                      <rect width="1920" height="1080" fill="url(#dot-grid)" />
+
+                      {/* Main Content Area */}
+                      <g transform={`translate(0, ${startY})`}>
+                        {lines.map((line, index) => (
+                          <text
+                            key={index}
+                            x={alignment === 'center' ? "960" : "192"}
+                            y={index * lineHeight}
+                            fill={effectiveText}
+                            fillOpacity={effectiveTextOp}
+                            fontFamily="Inter, sans-serif"
+                            fontSize="120"
+                            fontWeight="800"
+                            textAnchor={alignment === 'center' ? "middle" : "start"}
+                            style={{ 
+                              textShadow: `0 4px 30px rgba(0,0,0,${0.1 * effectiveTextOp})`,
+                              letterSpacing: '-0.03em'
+                            }}
+                          >
+                            {line}
+                          </text>
+                        ))}
+                      </g>
+
+                      {/* Footer Area - Date */}
+                      <text 
+                        x="100" 
+                        y="1000" 
+                        fill={effectiveSecondaryText}
+                        fillOpacity={effectiveSecondaryTextOp}
+                        fontFamily="monospace"
+                        fontSize="40" 
+                        fontWeight="500"
+                        style={{ textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                      >
+                        {formattedDate}
+                      </text>
+
+                      {/* Bottom Right: Branding (Commented out) */}
+                      {/* <g transform="translate(1500, 940)"> 
+                        <rect x="0" y="0" width="70" height="70" rx="12" fill={effectiveLogoBg} fillOpacity={effectiveLogoBgOp} />
+                        <text x="35" y="52" fill={effectiveLogoText} fillOpacity={effectiveLogoTextOp} fontFamily="Inter, sans-serif" fontSize="48" fontWeight="900" textAnchor="middle">S</text>
+                        <text x="90" y="50" fill={effectiveText} fillOpacity={effectiveTextOp} fontFamily="Inter, sans-serif" fontSize="48" fontWeight="700" textAnchor="start">Saifiction!</text>
+                      </g> */}
+                    </svg>
+                  </div>
+                  
+                  <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg text-sm text-yellow-800">
+                    <strong>Note:</strong> Click download to save the 1920x1080 image instantly. If it fails, right-click the preview and select "Save Image As".
+                  </div>
+                </div>
+                <canvas ref={canvasRef} width="1920" height="1080" className="hidden"></canvas>
+              </div>
+            </div>
+          );
+        };
+
+        // Mount the app
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<BlogImageGenerator />);
+    </script>
+</body>
+</html>
